@@ -1,42 +1,26 @@
 # Architecture and compatibility
 
-## Decision
+Kord runs on one phone alongside the user's music app. Android owns media playback and Bluetooth routing. Kord does not play files, copy audio between phones, capture another app's audio, or promise simultaneous outputs.
 
-Standard Android media routing is controlled by the platform and device manufacturer. `AudioRouting.setPreferredDevice` expresses a preference and does not guarantee a route. Some phones provide dual audio or LE Audio sharing in their own system UI; support depends on the phone and headsets. Kord reports the public LE broadcast source capability on API 33+ when Bluetooth permission is available, but does not initiate a broadcast or claim that any connected device is playing.
+- `BluetoothDeviceManager` observes public Bluetooth discovery, bonding and A2DP/LE Audio profile state. Android handles pairing and connection choices. Android 12+ uses Nearby devices permissions; older versions require location permission for discovery.
+- `AudioRoutingManager` reports audio outputs and the public LE broadcast capability when available. It does not start broadcasts.
+- `MainActivity` opens the system output switcher on Android 14+ when available, otherwise Bluetooth settings. The system decides what the switcher displays. The music app's media notification is another way to open its output panel.
+- `ExternalMediaListener` uses user enabled notification access to observe active media sessions and their metadata, then sends supported transport commands. It does not inspect notification contents. Apps may not expose metadata or controls.
+- `PhoneAudio` controls the phone's media stream volume, affecting all apps using it. Quiet mode restores the prior volume where possible.
+- `KordTileService` opens the quick controls screen from Android Quick Settings. An optional notification offers supported media transport actions.
+- `DeviceChecklist` stores up to four addresses as a setup checklist. It does not select active audio routes.
 
-The implemented group mode uses one Android host and up to three Android receivers. Each phone plays through its own system media route. This works without private APIs and gives each listener a separate player and volume. Pairing is initiated through public Bluetooth APIs; saved audio devices are connected or disconnected in Android settings.
+## Limits
 
-## Components
+A connected Bluetooth profile is not proof that a headset is receiving audio. Multi-output playback depends on the phone, OS and headsets. Standard public APIs do not let Kord force another app's stream to arbitrary A2DP devices or set independent hardware volume for each. Audio playback capture requires user consent and the source app can disallow it; Kord does not use capture.
 
-- `AudioRoutingManager` reports Bluetooth outputs and public LE capability.
-- `BluetoothDeviceManager` observes adapter, discovery, bond and audio profile state. Android 12+ requires nearby device permissions; older versions require location permission for discovery.
-- `PlaybackService` owns ExoPlayer, the MediaSession, group state and foreground playback. UI binds locally and observes a StateFlow.
-- `GroupTransport` transfers the original selected file over the local network, then sends timestamped playback state. Receivers decode the original file locally. This avoids a continuous transcoding pipeline and permits seeking without a network round trip.
-- `SyncMath` estimates clock offset from the lowest round trip of five samples. Receivers compare the host timeline with local playback, seek for larger errors and adjust speed slightly for smaller drift. Host updates are sent every second and on control changes.
+## References
 
-Positive offsets delay a receiver relative to the host timeline; negative offsets advance it. The host is the reference and has no adjustable offset. These are user adjustments, not measured Bluetooth latency. Playback scheduling and audio output latency vary by device. Kord does not claim a measured synchronization accuracy.
-
-## Operation and limitations
-
-The selected file is copied into app cache, then transferred once to each receiver. A joining phone needs enough free space for the file and waits for the copy to finish. File changes end the group. A disconnected receiver can join again; remaining listeners continue. TCP provides ordered delivery; this implementation does not stream live frames or provide live system audio capture. Audio formats depend on the platform decoders available on each phone. The local network must allow peer connections. The session uses a fixed TCP port, so only one host per phone can listen on that port.
-
-Background playback uses Media3's media playback foreground service and notification. Android may stop an idle or terminated process; a terminated session must be created again. Battery and codec information are not reliably available through public APIs on all devices. Headset volume and route remain controlled by Android.
-
-## Platform references
-
+- [Android media routing](https://developer.android.com/media/routing)
 - [AudioRouting](https://developer.android.com/reference/android/media/AudioRouting)
-- [Bluetooth LE Audio](https://developer.android.com/develop/connectivity/bluetooth/ble-audio/overview)
+- [MediaRouter2](https://developer.android.com/reference/android/media/MediaRouter2)
+- [Playback capture restrictions](https://developer.android.com/media/platform/av-capture)
 - [Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions)
-- [Media3 background playback](https://developer.android.com/media/media3/session/background-playback)
-- [Audio capture restrictions](https://developer.android.com/media/platform/av-capture)
-
-## Android versions
-
-| Version | Behavior |
-| --- | --- |
-| Android 8–11 (API 26–30) | Local playback and groups; Bluetooth discovery requires location permission and may require Location to be enabled. |
-| Android 12–12L (API 31–32) | Bluetooth discovery and device access use Nearby devices permissions. |
-| Android 13+ (API 33+) | The app can report the phone's LE broadcast source capability when permission is granted. |
-| Android 14+ (API 34+) | Media3 playback uses the declared media playback foreground service type. |
-
-Bluetooth compatibility depends on the phone, headset and Android build. No specific headset model is certified. Each receiver must be able to decode the selected file and reach the host on the local network.
+- [Quick Settings tiles](https://developer.android.com/develop/ui/views/quicksettings-tiles)
+- [Xiaomi Redmi 13C Bluetooth pairing](https://www.mi.com/uk/support/faq/details/KA-497434/)
+- [Xiaomi Redmi 13C developer options](https://www.mi.com/my/support/faq/details/KA-497657/)

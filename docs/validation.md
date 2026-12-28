@@ -1,25 +1,15 @@
 # Validation
 
-## Automated coverage
+Run `./gradlew :app:assembleDebug :app:testDebugUnitTest` to build the APK and run JVM tests. Run `./gradlew :app:connectedDebugAndroidTest` with an Android device or emulator for navigation tests.
 
-`SyncMathTest` covers clock estimation, timeline targets, drift correction and offset bounds. `NavigationTest` covers navigation to pairing and group screens. `PlaybackServiceTest` exercises local playback, seeking and mute with a generated test tone. `GroupTransportTest` checks file transfer and timeline messages over a local connection. Run the commands in the README to build and execute them.
+The debug build, JVM tests and navigation instrumentation test passed on an Android 15 (API 35) emulator. The APK also installed and launched on that emulator.
 
-## Results
+## Physical device checks
 
-The debug APK built successfully. All 3 JVM tests and all 3 Android instrumentation tests passed on an Android 15 (API 35) emulator. The instrumentation tests covered navigation, local playback and controls, and a local socket file transfer with timeline messages.
+1. Grant and deny Nearby devices permission and check the guide and Bluetooth settings links.
+2. Pair each headset, check the connected list and open the music app's media output panel.
+3. Start Spotify or YouTube Music and verify the output choices the phone actually offers. Listen on each selected output where sharing is supported.
+4. Optionally grant notification access, test supported transport controls, quiet mode and the Kord notification and Quick Settings tile.
+5. Repeat with a Redmi/HyperOS phone and record its Android version and headphone models. Use Copy diagnostics if the output list differs.
 
-The emulator does not validate Bluetooth routing, multiple physical phones, or audible synchronization.
-
-## Hardware validation
-
-Physical Bluetooth hardware is required to establish audio routing, codec behavior and audible synchronization. No physical device was available during implementation. On two to four phones:
-
-1. Grant and deny Bluetooth permissions; check discovery, pairing and system connection settings.
-2. Select a local audio file, create a group and join from each receiver. Verify a fifth phone cannot join.
-3. Exercise play, pause, seek, stop, per-phone volume, mute all and offsets in 5 ms steps.
-4. Lock each phone during playback. Check notification controls and audio focus interruptions.
-5. Disconnect a receiver or its headset, reconnect it, and check that other phones continue.
-6. Try an isolated network, an unavailable file and an unsupported format. Check the error and recovery paths.
-7. Repeat on Android 8–11, Android 12–13 and Android 14 or later where hardware is available. Listen for drift and calibrate offsets on each route.
-
-An emulator cannot establish real Bluetooth compatibility or end to end latency.
+Emulators cannot establish physical Bluetooth routing or simultaneous playback.

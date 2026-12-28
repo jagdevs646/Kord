@@ -23,12 +23,19 @@ class BluetoothDeviceManager(private val context: Context) {
     val state = mutable.asStateFlow()
     private val found = linkedMapOf<String, BluetoothDevice>()
     private val profiles = mutableMapOf<Int, BluetoothProfile>()
+    private val requested = mutableSetOf<Int>()
     private var registered = false
     private val profileListener = object : BluetoothProfile.ServiceListener {
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+            if (!registered) {
+                runCatching { adapter?.closeProfileProxy(profile, proxy) }
+                return
+            }
             profiles[profile] = proxy; refresh()
         }
-        override fun onServiceDisconnected(profile: Int) { profiles.remove(profile); refresh() }
+        override fun onServiceDisconnected(profile: Int) {
+            profiles.remove(profile); requested.remove(profile); refresh()
+        }
     }
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -37,6 +44,12 @@ class BluetoothDeviceManager(private val context: Context) {
             else @Suppress("DEPRECATION") intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
             when (intent.action) {
                 BluetoothDevice.ACTION_FOUND -> if (device != null) found[device.address] = device
+                BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                    when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
+                        BluetoothAdapter.STATE_ON -> requestProfiles()
+                        BluetoothAdapter.STATE_OFF -> closeProfiles()
+                    }
+                }
             }
             refresh()
         }
@@ -64,10 +77,22 @@ class BluetoothDeviceManager(private val context: Context) {
             if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
             else @Suppress("DEPRECATION") context.registerReceiver(receiver, filter)
             registered = true
-            adapter?.getProfileProxy(context, profileListener, BluetoothProfile.A2DP)
-            if (Build.VERSION.SDK_INT >= 33) adapter?.getProfileProxy(context, profileListener, BluetoothProfile.LE_AUDIO)
         }
+        requestProfiles()
         refresh()
+    }
+    private fun requestProfiles() {
+        if (!registered || !allowed() || adapter?.isEnabled != true) return
+        val ids = mutableListOf(BluetoothProfile.A2DP)
+        if (Build.VERSION.SDK_INT >= 33) ids += BluetoothProfile.LE_AUDIO
+        ids.filterNot { it in requested }.forEach { id ->
+            if (runCatching { adapter?.getProfileProxy(context, profileListener, id) == true }.getOrDefault(false))
+                requested += id
+        }
+    }
+    private fun closeProfiles() {
+        profiles.forEach { (id, proxy) -> runCatching { adapter?.closeProfileProxy(id, proxy) } }
+        profiles.clear(); requested.clear()
     }
     fun refresh() {
         val a = adapter
@@ -110,12 +135,13 @@ class BluetoothDeviceManager(private val context: Context) {
     } catch (_: Exception) { false }
     fun stop() {
         if (registered) {
+            registered = false
             if (allowed()) {
                 runCatching { adapter?.cancelDiscovery() }
-                profiles.forEach { (id, proxy) -> runCatching { adapter?.closeProfileProxy(id, proxy) } }
+                closeProfiles()
             }
             runCatching { context.unregisterReceiver(receiver) }
-            profiles.clear(); registered = false
+            profiles.clear(); requested.clear()
         }
     }
 }

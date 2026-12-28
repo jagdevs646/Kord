@@ -1,154 +1,176 @@
 package app.kord
 
-import android.app.Activity
+import android.app.StatusBarManager
 import android.bluetooth.BluetoothAdapter
-import android.content.*
-import android.net.Uri
-import android.media.MediaRouter2
-import android.media.AudioManager
-import android.media.AudioDeviceInfo
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.drawable.Icon
 import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.MediaRouter2
+import android.net.Uri
 import android.os.Build
-import android.widget.Toast
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.core.view.WindowCompat
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private lateinit var bluetooth: BluetoothDeviceManager
-    private val audioCheck = AudioCheckTone()
-    private var audioRevision by mutableIntStateOf(0)
-    private val audioCallback = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) { audioRevision++ }
-        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) { audioRevision++ }
-    }
-    private var service by mutableStateOf<PlaybackService?>(null)
-    private var pending by mutableStateOf<Uri?>(null)
+    private lateinit var phoneAudio: PhoneAudio
+    private var revision by mutableIntStateOf(0)
+    private var screenActive by mutableStateOf(false)
+    private var mediaAccess by mutableStateOf(false)
+    private var notifications by mutableStateOf(false)
     private var theme by mutableStateOf("System")
-    private var onboarded by mutableStateOf(false)
+    private var selection by mutableStateOf(setOf<String>())
+    private var quickRequest by mutableIntStateOf(0)
     private val prefs by lazy { getSharedPreferences("kord", MODE_PRIVATE) }
-    private var bound = false
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName, binder: android.os.IBinder) {
-            service = (binder as? PlaybackService.LocalBinder)?.service
-        }
-        override fun onServiceDisconnected(name: ComponentName) { service = null }
+    private val audioCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) { revision++ }
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) { revision++ }
+    }
+    private fun toast(text: String) { Toast.makeText(this, text, Toast.LENGTH_SHORT).show() }
+    private fun openSettings(intent: Intent) {
+        if (runCatching { startActivity(intent) }.isFailure) toast("Settings are unavailable on this phone.")
+    }
+    private fun output() {
+        val shown = if (Build.VERSION.SDK_INT >= 34) runCatching {
+            MediaRouter2.getInstance(this).showSystemOutputSwitcher()
+        }.getOrDefault(false) else false
+        if (!shown) openSettings(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+    private fun refreshAccess() {
+        mediaAccess = ExternalMedia.accessGranted(this)
+        notifications = ControlNotification.enabled(this) &&
+            androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
+        bluetooth.refresh()
+        phoneAudio.refresh()
+        revision++
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bluetooth = BluetoothDeviceManager(applicationContext)
+        phoneAudio = PhoneAudio(applicationContext)
         theme = prefs.getString("theme", "System") ?: "System"
-        onboarded = prefs.getBoolean("onboarded", false)
-        pending = savedInstanceState?.getString("pending")?.let(Uri::parse)
+        selection = prefs.getStringSet("device_checklist", emptySet()).orEmpty().toSet()
+        if (intent.action == QUICK_CONTROLS) quickRequest++
         setContent {
-            val dark = when (theme) {
-                "Dark" -> true
-                "Light" -> false
-                else -> isSystemInDarkTheme()
-            }
+            val dark = when (theme) { "Dark" -> true; "Light" -> false; else -> isSystemInDarkTheme() }
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !dark
-                    isAppearanceLightNavigationBars = !dark
+                    isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
                 }
             }
-            val svc = service
-            val player = svc?.state?.collectAsState()?.value ?: PlayerState()
             val bt by bluetooth.state.collectAsState()
-            val capabilities = remember(bt, audioRevision) { AudioRoutingManager(this).capabilities(bt.permitted) }
-            LaunchedEffect(svc, pending) {
-                val uri = pending
-                if (svc != null && uri != null) { pending = null; svc.select(uri) }
-            }
-            val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                if (uri != null) pending = uri
+            val volume by phoneAudio.state.collectAsState()
+            val track by ExternalMedia.state.collectAsState()
+            val capabilities = remember(bt, revision) { AudioRoutingManager(this).capabilities(bt.permitted) }
+            LaunchedEffect(screenActive) {
+                while (screenActive) { phoneAudio.refresh(); delay(750) }
             }
             val enable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
                 bluetooth.start()
-                if (it.resultCode == Activity.RESULT_OK) bluetooth.scan()
+                if (it.resultCode == RESULT_OK && !bluetooth.scan()) toast("Bluetooth scan could not start.")
             }
             fun scan() {
                 if (!bluetooth.state.value.enabled) {
                     runCatching { enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
-                        .onFailure { svc?.message("Bluetooth is unavailable on this device.") }
-                } else if (!bluetooth.scan()) svc?.message("Bluetooth discovery could not start.")
+                        .onFailure { toast("Bluetooth is unavailable.") }
+                } else if (!bluetooth.scan()) toast("Bluetooth scan could not start.")
             }
             val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
                 bluetooth.start()
-                if (bluetooth.allowed()) scan()
-                else svc?.message("Bluetooth permission is required to scan. You can enable it in app settings.")
+                if (bluetooth.allowed()) scan() else toast("Allow Nearby devices in app settings to scan.")
+            }
+            val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) { ControlNotification.setEnabled(this, true); notifications = true }
+                else toast("Notifications are disabled. You can enable them in app settings.")
             }
             KordTheme(theme) {
-                KordApp(player, bt, svc, onboarded, theme,
-                    onWelcome = { onboarded = true; prefs.edit().putBoolean("onboarded", true).apply() },
-                    onTheme = { theme = it; prefs.edit().putString("theme", it).apply() },
-                    onPick = { picker.launch(arrayOf("audio/*")) },
-                    onScan = { if (bluetooth.allowed()) { bluetooth.start(); scan() }
+                KordApp(bt=bt, capabilities=capabilities, track=track, volume=volume, selection=selection,
+                    mediaAccess=mediaAccess, notifications=notifications, theme=theme, quickRequest=quickRequest,
+                    onTheme={ theme=it; prefs.edit().putString("theme", it).apply() },
+                    onScan={ if (bluetooth.allowed()) { bluetooth.start(); scan() }
                         else permission.launch(bluetooth.permissions()) },
-                    onPair = { device ->
-                        if (!bluetooth.pair(device)) svc?.message("Pairing could not start. Open Bluetooth settings to pair.")
+                    onPair={ if (!bluetooth.pair(it)) toast("Pairing could not start. Use Bluetooth settings.") },
+                    onBluetooth={ openSettings(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                    onOutput={ output() },
+                    onAppSettings={ openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) },
+                    onDeveloperSettings={ openSettings(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) },
+                    onMediaAccess={ openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                    onNotification={
+                        if (notifications) { ControlNotification.setEnabled(this, false); notifications = false }
+                        else if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                            notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else { ControlNotification.setEnabled(this, true); notifications = true }
                     },
-                    onBluetoothSettings = { runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } },
-                    onAppSettings = { runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:" + packageName))) } },
-                    capabilities = capabilities,
-                    onOutput = {
-                        val shown = if (Build.VERSION.SDK_INT >= 34) runCatching {
-                            MediaRouter2.getInstance(this).showSystemOutputSwitcher()
-                        }.getOrDefault(false) else false
-                        if (!shown) runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                    onSelect={ address ->
+                        val next = DeviceChecklist.toggle(selection, address)
+                        if (next == selection && address !in selection) toast("Choose up to 4 devices.")
+                        selection = next; prefs.edit().putStringSet("device_checklist", next).apply()
                     },
-                    onTone = {
-                        if (!audioCheck.play()) svc?.message("The test tone could not be played.")
-                    },
-                    onDiagnostics = {
-                        val report = buildString {
-                            appendLine("Kord audio diagnostics")
-                            appendLine("Phone: " + Build.MANUFACTURER + " " + Build.MODEL)
-                            appendLine("Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
-                            appendLine("Bluetooth permission: " + bt.permitted)
-                            appendLine("Bluetooth enabled: " + bt.enabled)
-                            appendLine("Connected audio profiles: " + bt.connected.joinToString { it.name }.ifEmpty { "None" })
-                            appendLine("Audio outputs: " + capabilities.connectedOutputs.joinToString().ifEmpty { "None reported" })
-                            appendLine("LE broadcast: " + capabilities.leBroadcast)
-                            appendLine("Group: " + player.mode + ", " + player.peers.size + "/4")
-                        }
-                        val clipboard = getSystemService(ClipboardManager::class.java)
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Kord diagnostics", report))
-                        Toast.makeText(this, "Diagnostics copied", Toast.LENGTH_SHORT).show()
-                    }
-                )
+                    onVolume={ if (!phoneAudio.set(it)) toast("Media volume is controlled by this device.") },
+                    onQuiet={ if (!phoneAudio.toggleQuiet()) toast("Media volume is controlled by this device.") },
+                    onOpenMusic={ openMusic(it) },
+                    onToggle={ ExternalMedia.toggle() }, onNext={ ExternalMedia.next() }, onPrevious={ ExternalMedia.previous() },
+                    onSeek={ ExternalMedia.seek(it) },
+                    onAddTile={ addTile() }, onDiagnostics={ diagnostics(bt, capabilities) })
             }
         }
     }
+    private fun openMusic(pkg: String) {
+        val intent = packageManager.getLaunchIntentForPackage(pkg)
+        if (intent == null) toast("This music app is not installed.") else runCatching { startActivity(intent) }
+            .onFailure { toast("Could not open the music app.") }
+    }
+    private fun addTile() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            getSystemService(StatusBarManager::class.java).requestAddTileService(
+                ComponentName(this, KordTileService::class.java), "Kord Audio",
+                Icon.createWithResource(this, R.drawable.ic_tile), mainExecutor
+            ) { result ->
+                if (result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED)
+                    toast("You can add Kord Audio from Quick Settings edit.")
+            }
+        } else toast("Open Quick Settings, tap Edit, and add Kord Audio.")
+    }
+    private fun diagnostics(bt: BluetoothState, cap: RoutingCapabilities) {
+        val report = buildString {
+            appendLine("Kord audio diagnostics")
+            appendLine("Phone: " + Build.MANUFACTURER + " " + Build.MODEL)
+            appendLine("Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")")
+            appendLine("Bluetooth permission: " + bt.permitted + "; enabled: " + bt.enabled)
+            appendLine("Connected profiles: " + bt.connected.joinToString { it.name }.ifEmpty { "None" })
+            appendLine("Reported audio outputs: " + cap.connectedOutputs.joinToString().ifEmpty { "None" })
+            appendLine("LE broadcast: " + cap.leBroadcast)
+            appendLine("Media access: " + mediaAccess)
+        }
+        getSystemService(android.content.ClipboardManager::class.java)
+            .setPrimaryClip(android.content.ClipData.newPlainText("Kord diagnostics", report))
+        toast("Diagnostics copied")
+    }
     override fun onStart() {
-        super.onStart()
-        bound = bindService(Intent(this, PlaybackService::class.java).setAction(PlaybackService.LOCAL_BIND),
-            connection, Context.BIND_AUTO_CREATE)
-        bluetooth.start()
+        super.onStart(); screenActive = true; bluetooth.start()
         getSystemService(AudioManager::class.java).registerAudioDeviceCallback(audioCallback, null)
     }
-    override fun onResume() { super.onResume(); bluetooth.start(); audioRevision++ }
+    override fun onResume() { super.onResume(); bluetooth.start(); refreshAccess() }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent); setIntent(intent)
+        if (intent.action == QUICK_CONTROLS) quickRequest++
+    }
     override fun onStop() {
-        audioCheck.stop()
+        screenActive = false
         getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(audioCallback)
-        if (bound) { unbindService(connection); bound = false }
-        service = null; bluetooth.stop()
-        super.onStop()
+        bluetooth.stop(); super.onStop()
     }
-    override fun onSaveInstanceState(outState: Bundle) {
-        pending?.let { outState.putString("pending", it.toString()) }
-        super.onSaveInstanceState(outState)
-    }
+    companion object { const val QUICK_CONTROLS = "app.kord.QUICK_CONTROLS" }
 }
