@@ -1,0 +1,393 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bluetooth Pairing &amp; Devices — Kord</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#D97706',
+        'success': '#15803D',
+        'warning': '#B45309',
+        'light-primary': '#781F00',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#9A3412',
+        'light-on-primary-container': '#FFBDA9',
+        'light-secondary': '#904D00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE932C',
+        'light-on-secondary-container': '#663500',
+        'light-tertiary': '#004172',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#005999',
+        'light-on-tertiary-container': '#ABCFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FBF9F6',
+        'light-on-background': '#1B1C1A',
+        'light-surface': '#FBF9F6',
+        'light-surface-dim': '#DBDAD7',
+        'light-surface-bright': '#FBF9F6',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F3F0',
+        'light-surface-container': '#EFEEEB',
+        'light-surface-container-high': '#EAE8E5',
+        'light-surface-container-highest': '#E4E2DF',
+        'light-on-surface': '#1B1C1A',
+        'light-surface-variant': '#FCDCD3',
+        'light-on-surface-variant': '#57423C',
+        'light-outline': '#8B716A',
+        'light-outline-variant': '#DEC0B7',
+        'light-inverse-surface': '#30312F',
+        'light-inverse-on-surface': '#F2F0ED',
+        'light-inverse-primary': '#FFB59F',
+        'dark-primary': '#FFB59F',
+        'dark-on-primary': '#5F1600',
+        'dark-primary-container': '#9A3412',
+        'dark-on-primary-container': '#FFBDA9',
+        'dark-secondary': '#FFB77D',
+        'dark-on-secondary': '#4D2600',
+        'dark-secondary-container': '#D97707',
+        'dark-on-secondary-container': '#3C1C00',
+        'dark-tertiary': '#A0CAFF',
+        'dark-on-tertiary': '#003259',
+        'dark-tertiary-container': '#005999',
+        'dark-on-tertiary-container': '#ABCFFF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131412',
+        'dark-on-background': '#E4E2DF',
+        'dark-surface': '#131412',
+        'dark-surface-dim': '#131412',
+        'dark-surface-bright': '#393938',
+        'dark-surface-container-lowest': '#0E0E0D',
+        'dark-surface-container-low': '#1B1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#2A2A28',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E4E2DF',
+        'dark-surface-variant': '#57423C',
+        'dark-on-surface-variant': '#DEC0B7',
+        'dark-outline': '#A68B83',
+        'dark-outline-variant': '#57423C',
+        'dark-inverse-surface': '#E4E2DF',
+        'dark-inverse-on-surface': '#30312F',
+        'dark-inverse-primary': '#A53C19',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto px-page-margin pt-gutter-lg pb-gutter-xl flex flex-col gap-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Header -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <!-- COMPONENT: button-icon -->
+        <a href="../player-hub/PlayerAndPeersHub.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to player" class="inline-flex items-center justify-center w-[40px] h-[40px] rounded-full bg-light-surface-container-low text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-high">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Pair devices</h1>
+      </div>
+
+      <!-- COMPONENT: chip-with-icon -->
+      <span data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm tabular-nums">
+        <span class="material-symbols-outlined text-[16px] text-light-primary" aria-hidden="true">bluetooth_connected</span>
+        <span id="pairing-count-badge" data-design-text-token="label-sm">3/4 Active</span>
+      </span>
+    </header>
+
+    <main class="flex flex-col gap-gutter-xl">
+      <!-- Scan & Capacity Banner -->
+      <section aria-label="Group broadcast status" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Shared audio group</h2>
+          <p class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">Up to 4 peers can listen together.</p>
+        </div>
+        <!-- COMPONENT: button-with-icon -->
+        <button id="scan-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-xs shrink-0 min-h-[40px] px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-primary-container">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bluetooth_searching</span>
+          <span id="scan-btn-label" data-design-text-token="label-lg">Scan</span>
+        </button>
+      </section>
+
+      <!-- Connected Devices (Max 4) -->
+      <section aria-label="Connected devices" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Connected</h2>
+          <span id="connected-slots-text" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">3 / 4</span>
+        </div>
+
+        <div id="connected-list" class="flex flex-col gap-gutter-sm">
+          <!-- Connected 1 -->
+          <article data-device-id="sony-xm5" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-variant text-light-primary shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">headphones</span>
+              </span>
+              <div class="min-w-0">
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Sony WH-1000XM5</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">84% · LDAC · 0 ms</p>
+              </div>
+            </div>
+            <!-- COMPONENT: button-secondary -->
+            <button type="button" data-disconnect="sony-xm5" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center shrink-0 min-h-[36px] px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low">
+              <span data-design-text-token="label-sm">Disconnect</span>
+            </button>
+          </article>
+
+          <!-- Connected 2 -->
+          <article data-device-id="pixel-buds" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-variant text-light-primary shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">earbuds</span>
+              </span>
+              <div class="min-w-0">
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Pixel Buds Pro</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">62% · AAC · +15 ms</p>
+              </div>
+            </div>
+            <!-- COMPONENT: button-secondary -->
+            <button type="button" data-disconnect="pixel-buds" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center shrink-0 min-h-[36px] px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low">
+              <span data-design-text-token="label-sm">Disconnect</span>
+            </button>
+          </article>
+
+          <!-- Connected 3 -->
+          <article data-device-id="jbl-flip" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-variant text-light-primary shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">speaker</span>
+              </span>
+              <div class="min-w-0">
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">JBL Flip 6</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">91% · SBC · -10 ms</p>
+              </div>
+            </div>
+            <!-- COMPONENT: button-secondary -->
+            <button type="button" data-disconnect="jbl-flip" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center shrink-0 min-h-[36px] px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low">
+              <span data-design-text-token="label-sm">Disconnect</span>
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <!-- Available & Saved Devices -->
+      <section aria-label="Available and saved devices" class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Available nearby</h2>
+          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Tap to join group</span>
+        </div>
+
+        <div id="available-list" class="flex flex-col gap-gutter-sm">
+          <!-- Available 1 -->
+          <article data-available-id="airpods-pro" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest text-light-on-surface-variant shrink-0 border border-light-outline-variant">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">earbuds</span>
+              </span>
+              <div class="min-w-0">
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">AirPods Pro</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Saved · Ready to connect</p>
+              </div>
+            </div>
+            <!-- COMPONENT: button-primary -->
+            <button type="button" data-connect="airpods-pro" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center shrink-0 min-h-[36px] px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-light-primary-container">
+              <span data-design-text-token="label-sm">Connect</span>
+            </button>
+          </article>
+
+          <!-- Available 2 -->
+          <article data-available-id="bose-flex" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest text-light-on-surface-variant shrink-0 border border-light-outline-variant">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">speaker</span>
+              </span>
+              <div class="min-w-0">
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Bose SoundLink Flex</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Nearby · Pairing mode</p>
+              </div>
+            </div>
+            <!-- COMPONENT: button-primary -->
+            <button type="button" data-connect="bose-flex" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center shrink-0 min-h-[36px] px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-light-primary-container">
+              <span data-design-text-token="label-sm">Connect</span>
+            </button>
+          </article>
+
+          <!-- Available 3 (Out of range / disabled) -->
+          <article data-available-id="nothing-ear" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-md bg-light-surface-container border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest text-light-on-surface-variant shrink-0 border border-light-outline-variant">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">earbuds</span>
+              </span>
+              <div class="min-w-0">
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Nothing Ear (2)</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Saved · Out of range</p>
+              </div>
+            </div>
+            <!-- COMPONENT: button-primary-disabled -->
+            <button type="button" disabled data-component-id="button-primary-disabled" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center shrink-0 min-h-[36px] px-gutter-md py-gutter-xs rounded bg-light-surface-container-highest text-light-on-surface-variant cursor-not-allowed font-label text-label-sm">
+              <span data-design-text-token="label-sm">Offline</span>
+            </button>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var connectedList = document.getElementById('connected-list');
+      var availableList = document.getElementById('available-list');
+      var countBadge = document.getElementById('pairing-count-badge');
+      var slotsText = document.getElementById('connected-slots-text');
+      var scanBtn = document.getElementById('scan-btn');
+      var scanLabel = document.getElementById('scan-btn-label');
+
+      function updateCounts() {
+        var count = connectedList.querySelectorAll('article').length;
+        countBadge.textContent = count + '/4 Active';
+        slotsText.textContent = count + ' / 4';
+        var full = count >= 4;
+        availableList.querySelectorAll('[data-connect]').forEach(function (btn) {
+          btn.disabled = full;
+          var span = btn.querySelector('span');
+          if (full) {
+            btn.classList.remove('bg-light-primary', 'text-light-on-primary', 'hover:bg-light-primary-container');
+            btn.classList.add('bg-light-surface-container-highest', 'text-light-on-surface-variant', 'cursor-not-allowed');
+            if (span) span.textContent = 'Max 4';
+          } else {
+            btn.classList.add('bg-light-primary', 'text-light-on-primary', 'hover:bg-light-primary-container');
+            btn.classList.remove('bg-light-surface-container-highest', 'text-light-on-surface-variant', 'cursor-not-allowed');
+            if (span) span.textContent = 'Connect';
+          }
+        });
+      }
+
+      if (scanBtn) {
+        scanBtn.addEventListener('click', function () {
+          scanLabel.textContent = 'Scanning...';
+          setTimeout(function () {
+            scanLabel.textContent = 'Scan';
+          }, 1200);
+        });
+      }
+
+      document.addEventListener('click', function (e) {
+        var disconnectBtn = e.target.closest('[data-disconnect]');
+        if (disconnectBtn) {
+          var card = disconnectBtn.closest('article');
+          if (card && connectedList.contains(card)) {
+            card.remove();
+            updateCounts();
+          }
+          return;
+        }
+        var connectBtn = e.target.closest('[data-connect]');
+        if (connectBtn && !connectBtn.disabled) {
+          var availCard = connectBtn.closest('article');
+          var count = connectedList.querySelectorAll('article').length;
+          if (availCard && count < 4) {
+            var name = availCard.querySelector('h3').textContent;
+            var iconName = availCard.querySelector('.material-symbols-outlined').textContent;
+            availCard.remove();
+            var newCard = document.createElement('article');
+            newCard.className = 'rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm';
+            newCard.innerHTML = '<div class="flex items-center gap-gutter-sm min-w-0">' +
+              '<span class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-variant text-light-primary shrink-0">' +
+              '<span class="material-symbols-outlined text-[20px]" aria-hidden="true">' + iconName + '</span></span>' +
+              '<div class="min-w-0"><h3 class="font-title text-title-md text-light-on-surface">' + name + '</h3>' +
+              '<p class="font-body text-body-sm text-light-on-surface-variant tabular-nums">76% · AAC · 0 ms</p></div></div>' +
+              '<button type="button" data-disconnect="new" class="inline-flex items-center justify-center shrink-0 min-h-[36px] px-gutter-md py-gutter-xs rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-sm hover:bg-light-surface-container-low"><span>Disconnect</span></button>';
+            connectedList.appendChild(newCard);
+            updateCounts();
+          }
+        }
+      });
+    })();
+  </script>
+
+
+</body></html>
